@@ -163,6 +163,8 @@ void InteractionManager::finishCreatingLine(const QPointF& scenePos)
     emit objectCreated(line);
     selectObject(line);
 
+    emit objectModified(line);
+
     m_creatingObject = nullptr;
 }
 
@@ -275,6 +277,7 @@ void InteractionManager::handleEditModeRelease(const QPointF& scenePos)
 {
     Q_UNUSED(scenePos);
     finishEditingHandle();
+
 }
 
 void InteractionManager::handleDeleteModePress(const QPointF& scenePos)

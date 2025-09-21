@@ -58,6 +58,8 @@ private slots:
     void onObjectDeleted(GraphicObject* obj);
     void onObjectModified(GraphicObject* obj);
     void onStatusChanged(const QString& status);
+    void onEquationEdited();
+    void onLinePointEdited();
     
     // Слоты для дерева объектов
     void onTreeItemClicked(QTreeWidgetItem* item, int column);
@@ -99,6 +101,11 @@ private:
     // Состояние
     bool m_showGrid;
     QLabel* m_statusLabel;
+    QLineEdit* m_equationEdit;
+    QLineEdit* m_x1Edit;
+    QLineEdit* m_y1Edit;
+    QLineEdit* m_x2Edit;
+    QLineEdit* m_y2Edit;
 };
 
 #endif // MAINWINDOW_H
