@@ -18,6 +18,7 @@ class LineObject : public GraphicObject
 {
     Q_OBJECT
 
+
 public:
     explicit LineObject(const QPointF& startPoint, const QPointF& endPoint, QGraphicsItem* parent = nullptr);
     virtual ~LineObject() = default;
@@ -51,6 +52,19 @@ public:
         double A, B, C;
     };
     LineEquation getEquation() const;
+    void setEquation(const LineEquation& eq);
+    QString equationToString() const;
+    QString formatCoeff(double value, const QString& var, bool isFirst) const;
+    // Геттеры
+    QPointF getStart() const { return m_startPoint; }
+    QPointF getEnd() const { return m_endPoint; }
+
+    // Сеттеры (при изменении линии нужно обновлять сцену и уведомлять о модификации)
+    void setStart(const QPointF& p) { m_startPoint = p; update(); emit modified(); }
+    void setEnd(const QPointF& p)   { m_endPoint = p; update(); emit modified(); }
+
+signals:
+    void modified();
 
 private:
     QPointF m_startPoint;
@@ -58,8 +72,8 @@ private:
     QPointF scenePoint;
     
     // Константы для отрисовки
-    static constexpr double HANDLE_SIZE = 28.0;
-    static constexpr double HANDLE_HIT_RADIUS = 22.0;
+    static constexpr double HANDLE_SIZE = 8.0;
+    static constexpr double HANDLE_HIT_RADIUS = 8.0;
     
     // Вспомогательные методы
     void drawHandles(QPainter* painter) const;

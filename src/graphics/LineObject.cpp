@@ -129,6 +129,70 @@ LineObject::LineEquation LineObject::getEquation() const
     return eq;
 }
 
+QString LineObject::formatCoeff(double value, const QString& var, bool isFirst) const
+{
+    if (qFuzzyIsNull(value)) {
+        return var.isEmpty() ? "+ 0" : (isFirst ? "0" + var : "+ 0" + var);
+    }
+
+    QString sign;
+    if (value > 0) {
+        sign = isFirst ? "" : "+ ";
+    } else {
+        sign = "- ";
+        value = -value;
+    }
+
+    return QString("%1%2%3").arg(sign).arg(value).arg(var);
+}
+
+QString LineObject::equationToString() const
+{
+    LineEquation eq = getEquation();
+
+    QString result;
+
+    // A — первый коэффициент
+    result += formatCoeff(eq.A, "x", true) + " ";
+    // B
+    result += formatCoeff(eq.B, "y", false) + " ";
+    // C
+    result += formatCoeff(eq.C, "", false) + " ";
+
+    result += "= 0";
+
+    return result.simplified();
+}
+
+void LineObject::setEquation(const LineEquation& eq)
+{
+    double A = eq.A;
+    double B = eq.B;
+    double C = eq.C;
+
+    QPointF p1, p2;
+
+    if (fabs(B) > 1e-6) {
+        double y1 = (-C) / B;
+        double y2 = (-(A * 100 + C)) / B;
+        p1 = QPointF(0, y1);
+        p2 = QPointF(100, y2);
+    } else if (fabs(A) > 1e-6) {
+        double x = -C / A;
+        p1 = QPointF(x, 0);
+        p2 = QPointF(x, 100);
+    } else {
+        return;
+    }
+
+    // 🔥 исправь под твои реальные имена
+    m_startPoint = p1;
+    m_endPoint   = p2;
+
+    prepareGeometryChange();
+    update();
+}
+
 void LineObject::drawHandles(QPainter* painter) const
 {
     painter->save();

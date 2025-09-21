@@ -10,6 +10,7 @@
 #include <QDebug>
 #include <QPainter>
 #include <QPen>
+#include <QLineEdit>
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
@@ -151,6 +152,58 @@ void MainWindow::setupStatusBar()
     m_statusBar = this->statusBar();
     m_statusLabel = new QLabel("Ready");
     m_statusBar->addWidget(m_statusLabel);
+
+    // Поля для формулы
+    m_equationEdit = new QLineEdit();
+    m_equationEdit->setPlaceholderText("Ax+By+C=0");
+    m_equationEdit->setVisible(false);
+    m_statusBar->addPermanentWidget(m_equationEdit, 1);
+
+    // Поля для точек линии
+    m_x1Edit = new QLineEdit(); m_x1Edit->setFixedWidth(50);
+    m_y1Edit = new QLineEdit(); m_y1Edit->setFixedWidth(50);
+    m_x2Edit = new QLineEdit(); m_x2Edit->setFixedWidth(50);
+    m_y2Edit = new QLineEdit(); m_y2Edit->setFixedWidth(50);
+
+    m_statusBar->addPermanentWidget(new QLabel("x1=")); m_statusBar->addPermanentWidget(m_x1Edit);
+    m_statusBar->addPermanentWidget(new QLabel("y1=")); m_statusBar->addPermanentWidget(m_y1Edit);
+    m_statusBar->addPermanentWidget(new QLabel("x2=")); m_statusBar->addPermanentWidget(m_x2Edit);
+    m_statusBar->addPermanentWidget(new QLabel("y2=")); m_statusBar->addPermanentWidget(m_y2Edit);
+
+    m_x1Edit->setVisible(false); m_y1Edit->setVisible(false);
+    m_x2Edit->setVisible(false); m_y2Edit->setVisible(false);
+
+    // Сигналы для изменения координат
+    connect(m_x1Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
+    connect(m_y1Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
+    connect(m_x2Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
+    connect(m_y2Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
+}
+
+void MainWindow::onEquationEdited()
+{
+    if (!m_interactionManager) return;
+
+    GraphicObject* selected = m_interactionManager->getSelectedObject();
+    if (auto* line = dynamic_cast<LineObject*>(selected)) {
+        QString text = m_equationEdit->text().remove(' '); 
+
+        QRegularExpression re(R"(^([+-]?\d+(\.\d+)?)x([+-]?\d+(\.\d+)?)y([+-]?\d+(\.\d+)?)=0$)");
+        auto m = re.match(text);
+
+        if (m.hasMatch()) {
+            LineObject::LineEquation eq;
+            eq.A = m.captured(1).toDouble();
+            eq.B = m.captured(3).toDouble();
+            eq.C = m.captured(5).toDouble();
+
+            line->setEquation(eq);
+            m_graphicsScene->update();
+            m_statusLabel->setText("Line updated");
+        } else {
+            m_statusLabel->setText("Invalid equation format");
+        }
+    }
 }
 
 void MainWindow::setupObjectTree()
@@ -216,7 +269,41 @@ void MainWindow::updateObjectTree()
 
 void MainWindow::updateStatusBar()
 {
-    // Статусная строка обновляется через слот onStatusChanged
+    GraphicObject* selected = m_interactionManager->getSelectedObject();
+    if (!selected) {
+        m_statusLabel->setText("Ready");
+        m_equationEdit->setVisible(false);
+        m_x1Edit->setVisible(false);
+        m_y1Edit->setVisible(false);
+        m_x2Edit->setVisible(false);
+        m_y2Edit->setVisible(false);
+        return;
+    }
+
+    if (auto* line = dynamic_cast<LineObject*>(selected)) {
+        m_equationEdit->setText(line->equationToString());
+        m_equationEdit->setVisible(true);
+
+        m_x1Edit->setText(QString::number(line->getStartPoint().x()));
+        m_y1Edit->setText(QString::number(line->getStartPoint().y()));
+        m_x2Edit->setText(QString::number(line->getEndPoint().x()));
+        m_y2Edit->setText(QString::number(line->getEndPoint().y()));
+
+        m_x1Edit->setVisible(true);
+        m_y1Edit->setVisible(true);
+        m_x2Edit->setVisible(true);
+        m_y2Edit->setVisible(true);
+
+        m_statusLabel->setText("Selected line");
+    } else {
+        QPointF p = selected->pos();
+        m_statusLabel->setText(QString("Point (%1, %2)").arg(p.x()).arg(p.y()));
+        m_equationEdit->setVisible(false);
+        m_x1Edit->setVisible(false);
+        m_y1Edit->setVisible(false);
+        m_x2Edit->setVisible(false);
+        m_y2Edit->setVisible(false);
+    }
 }
 
 QPointF MainWindow::getScenePosition(QMouseEvent* event) const
@@ -297,6 +384,62 @@ void MainWindow::onObjectSelected(GraphicObject* obj)
 {
     updateObjectTree();
     updateStatusBar();
+
+    if (auto* line = dynamic_cast<LineObject*>(obj)) {
+        m_equationEdit->setText(line->equationToString());
+        m_equationEdit->setVisible(true);
+
+        m_x1Edit->setText(QString::number(line->getStartPoint().x()));
+        m_y1Edit->setText(QString::number(line->getStartPoint().y()));
+        m_x2Edit->setText(QString::number(line->getEndPoint().x()));
+        m_y2Edit->setText(QString::number(line->getEndPoint().y()));
+
+        m_x1Edit->setVisible(true);
+        m_y1Edit->setVisible(true);
+        m_x2Edit->setVisible(true);
+        m_y2Edit->setVisible(true);
+
+        m_statusLabel->setText("Selected line");
+    } else if (obj) {
+        QPointF p = obj->pos();
+        m_statusLabel->setText(QString("Point (%1, %2)").arg(p.x()).arg(p.y()));
+        m_equationEdit->setVisible(false);
+        m_x1Edit->setVisible(false);
+        m_y1Edit->setVisible(false);
+        m_x2Edit->setVisible(false);
+        m_y2Edit->setVisible(false);
+    } else {
+        m_statusLabel->setText("Ready");
+        m_equationEdit->setVisible(false);
+        m_x1Edit->setVisible(false);
+        m_y1Edit->setVisible(false);
+        m_x2Edit->setVisible(false);
+        m_y2Edit->setVisible(false);
+    }
+}
+
+void MainWindow::onLinePointEdited()
+{
+    auto* obj = dynamic_cast<LineObject*>(m_interactionManager->getSelectedObject());
+    if (!obj) return;
+
+    bool ok1, ok2, ok3, ok4;
+    double x1 = m_x1Edit->text().toDouble(&ok1);
+    double y1 = m_y1Edit->text().toDouble(&ok2);
+    double x2 = m_x2Edit->text().toDouble(&ok3);
+    double y2 = m_y2Edit->text().toDouble(&ok4);
+
+    if (ok1 && ok2 && ok3 && ok4) {
+        obj->setStart(QPointF(x1, y1));
+        obj->setEnd(QPointF(x2, y2));
+
+        // Перерисовать сцену
+        obj->update();
+        m_graphicsScene->update();
+
+        // Обновляем формулу
+        m_equationEdit->setText(obj->equationToString());
+    }
 }
 
 void MainWindow::onObjectCreated(GraphicObject* obj)
@@ -314,9 +457,19 @@ void MainWindow::onObjectDeleted(GraphicObject* obj)
 
 void MainWindow::onObjectModified(GraphicObject* obj)
 {
-    Q_UNUSED(obj);
+    if (!obj) return;
+
     updateObjectTree();
-    updateStatusBar();
+
+    if (auto* line = dynamic_cast<LineObject*>(obj)) {
+        m_equationEdit->setText(line->equationToString());
+        m_x1Edit->setText(QString::number(line->getStartPoint().x()));
+        m_y1Edit->setText(QString::number(line->getStartPoint().y()));
+        m_x2Edit->setText(QString::number(line->getEndPoint().x()));
+        m_y2Edit->setText(QString::number(line->getEndPoint().y()));
+    }
+
+    m_statusLabel->setText(obj->getObjectInfo());
 }
 
 void MainWindow::onStatusChanged(const QString& status)
