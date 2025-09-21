@@ -98,6 +98,8 @@ void MainWindow::setupUI()
     m_graphicsScene = new CustomGraphicsScene(this);
     m_graphicsView = new CustomGraphicsView();
     m_graphicsView->setScene(m_graphicsScene);
+    m_graphicsView->centerOn(0,0);
+    m_graphicsView->scale(1, -1);
     m_graphicsView->setRenderHint(QPainter::Antialiasing);
     m_graphicsView->setBackgroundBrush(Qt::white);
     
@@ -159,7 +161,7 @@ void MainWindow::setupObjectTree()
 void MainWindow::setupGraphicsView()
 {
     // Настройка области рисования
-    m_graphicsScene->setSceneRect(-1000, -1000, 2000, 2000);
+    m_graphicsScene->setSceneRect(-100, -100, 200, 200);
     m_graphicsView->setScene(m_graphicsScene);
     m_graphicsView->setDragMode(QGraphicsView::NoDrag);
     
@@ -222,29 +224,38 @@ QPointF MainWindow::getScenePosition(QMouseEvent* event) const
     return m_graphicsView->mapToScene(event->pos());
 }
 
+QPointF MainWindow::getCorrectScenePos(QMouseEvent* event, InteractionMode mode) const
+{
+    if (mode == InteractionMode::Create) {
+        // Для создания линии просто mapToScene(event->pos())
+        return m_graphicsView->mapToScene(event->pos());
+    } else {
+        // Для всего остального компенсируем левую панель
+        QPoint viewPos = m_graphicsView->mapFrom(this, event->pos());
+        return m_graphicsView->mapToScene(viewPos);
+    }
+}
+
 void MainWindow::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
-        QPointF scenePos = getScenePosition(event);
+        QPointF scenePos = getCorrectScenePos(event, m_interactionManager->getMode());
         m_interactionManager->handleMousePress(scenePos, event->button());
     }
-    QMainWindow::mousePressEvent(event);
 }
 
 void MainWindow::mouseMoveEvent(QMouseEvent* event)
 {
-    QPointF scenePos = getScenePosition(event);
+    QPointF scenePos = m_graphicsView->mapToScene(event->pos());
     m_interactionManager->handleMouseMove(scenePos);
-    QMainWindow::mouseMoveEvent(event);
 }
 
 void MainWindow::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
-        QPointF scenePos = getScenePosition(event);
+        QPointF scenePos = m_graphicsView->mapToScene(event->pos());
         m_interactionManager->handleMouseRelease(scenePos, event->button());
     }
-    QMainWindow::mouseReleaseEvent(event);
 }
 
 // Слоты для кнопок инструментов

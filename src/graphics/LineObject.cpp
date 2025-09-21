@@ -23,15 +23,9 @@ void LineObject::setPoints(const QPointF& startPoint, const QPointF& endPoint)
     updateObject();
 }
 
-QPointF LineObject::getTransformedStart() const
-{
-    return getTransformedPoint(m_startPoint);
-}
-
-QPointF LineObject::getTransformedEnd() const
-{
-    return getTransformedPoint(m_endPoint);
-}
+QPointF LineObject::getTransformedStart() const { return m_startPoint; }
+QPointF LineObject::getTransformedEnd()   const { return m_endPoint; }
+QPointF LineObject::getLocalPoint(const QPointF& scenePoint) const { return scenePoint; }
 
 QRectF LineObject::boundingRect() const
 {
@@ -100,16 +94,13 @@ int LineObject::getHandleAt(const QPointF& scenePos) const
 void LineObject::moveHandle(int handleIndex, const QPointF& scenePos)
 {
     if (handleIndex < 0 || handleIndex > 1) return;
-    
-    // Преобразуем координаты сцены в локальные координаты объекта
-    QPointF localPos = getLocalPoint(scenePos);
-    
+
     prepareGeometryChange();
-    if (handleIndex == 0) {
-        m_startPoint = localPos;
-    } else {
-        m_endPoint = localPos;
-    }
+    if (handleIndex == 0)
+        m_startPoint = scenePos;
+    else
+        m_endPoint = scenePos;
+
     updateObject();
 }
 

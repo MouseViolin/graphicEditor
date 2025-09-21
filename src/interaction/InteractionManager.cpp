@@ -135,40 +135,35 @@ void InteractionManager::clearSelection()
     selectObject(nullptr);
 }
 
-void InteractionManager::startCreatingLine(const QPointF& startPoint)
+void InteractionManager::startCreatingLine(const QPointF& scenePos)
 {
-    qDebug() << "startCreatingLine: startPoint=" << startPoint;
-    m_creationStartPoint = startPoint;
-    m_creatingObject = new LineObject(startPoint, startPoint);
-    
-    // ВАЖНО: Устанавливаем позицию объекта в (0,0) чтобы локальные 
-    // координаты совпадали с координатами сцены
-    m_creatingObject->setPos(0, 0);
-    
+    qDebug() << "startCreatingLine scenePos=" << scenePos;
+    m_creationStartPoint = scenePos;
+
+    m_creatingObject = new LineObject(scenePos, scenePos);
     m_scene->addItem(m_creatingObject);
-    qDebug() << "Created line object:" << m_creatingObject;
 }
 
-void InteractionManager::updateCreatingLine(const QPointF& currentPoint)
+void InteractionManager::updateCreatingLine(const QPointF& scenePos)
 {
-    if (m_creatingObject && m_creatingObject->getObjectName() == "Line") {
-        LineObject* line = static_cast<LineObject*>(m_creatingObject);
-        // Используем координаты сцены напрямую, так как объект находится в (0,0)
-        line->setPoints(m_creationStartPoint, currentPoint);
-    }
+    if (!m_creatingObject) return;
+
+    // Обновляем конец линии в координатах сцены
+    LineObject* line = static_cast<LineObject*>(m_creatingObject);
+    line->setPoints(m_creationStartPoint, scenePos);
 }
 
-void InteractionManager::finishCreatingLine(const QPointF& endPoint)
+void InteractionManager::finishCreatingLine(const QPointF& scenePos)
 {
-    if (m_creatingObject && m_creatingObject->getObjectName() == "Line") {
-        LineObject* line = static_cast<LineObject*>(m_creatingObject);
-        line->setPoints(m_creationStartPoint, endPoint);
-        
-        emit objectCreated(m_creatingObject);
-        selectObject(m_creatingObject);
-        
-        m_creatingObject = nullptr;
-    }
+    if (!m_creatingObject) return;
+
+    LineObject* line = static_cast<LineObject*>(m_creatingObject);
+    line->setPoints(m_creationStartPoint, scenePos);
+
+    emit objectCreated(line);
+    selectObject(line);
+
+    m_creatingObject = nullptr;
 }
 
 void InteractionManager::startEditingHandle(int handleIndex)
@@ -230,6 +225,8 @@ void InteractionManager::handleSelectModePress(const QPointF& scenePos)
 void InteractionManager::handleCreateModePress(const QPointF& scenePos)
 {
     if (!m_creatingObject) {
+        QPointF correctedPos = scenePos;
+        correctedPos.rx() += 150;
         startCreatingLine(scenePos);
     }
 }
