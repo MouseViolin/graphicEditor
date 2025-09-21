@@ -30,7 +30,7 @@ public:
     // Получение трансформированных координат
     QPointF getTransformedStart() const;
     QPointF getTransformedEnd() const;
-    
+    QPointF getLocalPoint(const QPointF& scenePoint) const;
     // Геометрические методы
     QRectF boundingRect() const override;
     QPainterPath shape() const override;
@@ -55,6 +55,7 @@ public:
 private:
     QPointF m_startPoint;
     QPointF m_endPoint;
+    QPointF scenePoint;
     
     // Константы для отрисовки
     static constexpr double HANDLE_SIZE = 28.0;

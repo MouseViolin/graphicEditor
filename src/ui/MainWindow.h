@@ -78,6 +78,7 @@ private:
     
     // Обработка событий мыши
     QPointF getScenePosition(QMouseEvent* event) const;
+    QPointF getCorrectScenePos(QMouseEvent* event, InteractionMode mode) const;
     
     // Компоненты интерфейса
     CustomGraphicsView* m_graphicsView;
