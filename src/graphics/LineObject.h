@@ -63,6 +63,11 @@ public:
     void setStart(const QPointF& p) { m_startPoint = p; update(); emit modified(); }
     void setEnd(const QPointF& p)   { m_endPoint = p; update(); emit modified(); }
 
+    // Трансформации, влияющие на геометрию линии
+    void translate(double tx, double ty) override;
+    void rotate(double angleDegrees) override;
+    void scale(double sx, double sy) override;
+
 signals:
     void modified();
 

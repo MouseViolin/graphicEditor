@@ -104,6 +104,40 @@ void LineObject::moveHandle(int handleIndex, const QPointF& scenePos)
     updateObject();
 }
 
+void LineObject::translate(double tx, double ty)
+{
+    prepareGeometryChange();
+    m_startPoint.rx() += tx;
+    m_endPoint.rx() += tx;
+    m_startPoint.ry() += ty;
+    m_endPoint.ry() += ty;
+    updateObject();
+}
+
+void LineObject::rotate(double angleDegrees)
+{
+    double rad = angleDegrees * M_PI / 180.0;
+    auto rot = [&](QPointF p){
+        double x = p.x();
+        double y = p.y();
+        return QPointF(x * cos(rad) - y * sin(rad), x * sin(rad) + y * cos(rad));
+    };
+    prepareGeometryChange();
+    m_startPoint = rot(m_startPoint);
+    m_endPoint = rot(m_endPoint);
+    updateObject();
+}
+
+void LineObject::scale(double sx, double sy)
+{
+    prepareGeometryChange();
+    m_startPoint.setX(m_startPoint.x() * sx);
+    m_startPoint.setY(m_startPoint.y() * sy);
+    m_endPoint.setX(m_endPoint.x() * sx);
+    m_endPoint.setY(m_endPoint.y() * sy);
+    updateObject();
+}
+
 QString LineObject::getObjectInfo() const
 {
     QPointF start = getTransformedStart();

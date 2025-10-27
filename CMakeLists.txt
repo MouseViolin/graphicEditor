@@ -18,6 +18,7 @@ set(SOURCES
     src/math/TransformMatrix.cpp
     src/graphics/GraphicObject.cpp
     src/graphics/LineObject.cpp
+    src/graphics/GroupObject.cpp
     src/interaction/InteractionManager.cpp
     src/ui/CustomGraphicsView.cpp
     src/ui/CustomGraphicsScene.cpp
@@ -29,6 +30,7 @@ set(HEADERS
     src/math/TransformMatrix.h
     src/graphics/GraphicObject.h
     src/graphics/LineObject.h
+    src/graphics/GroupObject.h
     src/interaction/InteractionManager.h
     src/ui/CustomGraphicsView.h
     src/ui/CustomGraphicsScene.h

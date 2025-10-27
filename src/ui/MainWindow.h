@@ -43,6 +43,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 private slots:
     // Слоты для кнопок инструментов
@@ -60,6 +61,8 @@ private slots:
     void onStatusChanged(const QString& status);
     void onEquationEdited();
     void onLinePointEdited();
+    void onGroupSelected();
+    void onUngroupSelected();
     
     // Слоты для дерева объектов
     void onTreeItemClicked(QTreeWidgetItem* item, int column);
@@ -72,6 +75,7 @@ private:
     void setupStatusBar();
     void setupObjectTree();
     void setupGraphicsView();
+    void setupGroupActions();
     
     // Обновление интерфейса
     void updateToolButtons();
@@ -106,6 +110,8 @@ private:
     QLineEdit* m_y1Edit;
     QLineEdit* m_x2Edit;
     QLineEdit* m_y2Edit;
+    QAction* m_groupAction;
+    QAction* m_ungroupAction;
 };
 
 #endif // MAINWINDOW_H

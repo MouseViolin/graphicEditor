@@ -41,12 +41,14 @@ public:
     InteractionMode getMode() const { return m_currentMode; }
     
     // Обработка событий мыши
-    void handleMousePress(const QPointF& scenePos, Qt::MouseButton button);
+    void handleMousePress(const QPointF& scenePos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     void handleMouseMove(const QPointF& scenePos);
-    void handleMouseRelease(const QPointF& scenePos, Qt::MouseButton button);
+    void handleMouseRelease(const QPointF& scenePos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     
     // Управление выделением
     void selectObject(GraphicObject* obj);
+    void selectObjects(const QList<GraphicObject*>& objects);
+    const QList<GraphicObject*>& getSelectedObjects() const { return m_selectedObjects; }
     GraphicObject* getSelectedObject() const { return m_selectedObject; }
     void clearSelection();
     
@@ -74,6 +76,10 @@ private:
     
     // Состояние выделения
     GraphicObject* m_selectedObject;
+    QList<GraphicObject*> m_selectedObjects;
+    bool m_isRubberSelecting = false;
+    QPointF m_rubberStart;
+    bool m_isDraggingSelection = false;
     
     // Состояние создания объектов
     GraphicObject* m_creatingObject;
@@ -83,18 +89,20 @@ private:
     bool m_isEditing;
     int m_editingHandleIndex;
     QPointF m_lastMousePos;
+    Qt::KeyboardModifiers m_activeModifiers = Qt::NoModifier;
     
     // Вспомогательные методы
     GraphicObject* findObjectAt(const QPointF& scenePos) const;
+    GraphicObject* findObjectAtWithModifiers(const QPointF& scenePos, Qt::KeyboardModifiers modifiers) const;
     void updateObjectTree();
     void updateStatusBar();
     
     // Обработчики для разных режимов
-    void handleSelectModePress(const QPointF& scenePos);
+    void handleSelectModePress(const QPointF& scenePos, Qt::KeyboardModifiers modifiers);
     void handleCreateModePress(const QPointF& scenePos);
     void handleCreateModeMove(const QPointF& scenePos);
     void handleCreateModeRelease(const QPointF& scenePos);
-    void handleEditModePress(const QPointF& scenePos);
+    void handleEditModePress(const QPointF& scenePos, Qt::KeyboardModifiers modifiers);
     void handleEditModeMove(const QPointF& scenePos);
     void handleEditModeRelease(const QPointF& scenePos);
     void handleDeleteModePress(const QPointF& scenePos);

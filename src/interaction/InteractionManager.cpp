@@ -1,5 +1,6 @@
 #include "InteractionManager.h"
 #include "../graphics/LineObject.h"
+#include "../ui/CustomGraphicsScene.h"
 #include <QDebug>
 #include <QGraphicsItem>
 
@@ -36,7 +37,7 @@ void InteractionManager::setMode(InteractionMode mode)
     }
 }
 
-void InteractionManager::handleMousePress(const QPointF& scenePos, Qt::MouseButton button)
+void InteractionManager::handleMousePress(const QPointF& scenePos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button != Qt::LeftButton) return;
     
@@ -45,7 +46,7 @@ void InteractionManager::handleMousePress(const QPointF& scenePos, Qt::MouseButt
     
     switch (m_currentMode) {
         case InteractionMode::Select:
-            handleSelectModePress(scenePos);
+            handleSelectModePress(scenePos, modifiers);
             break;
             
         case InteractionMode::Create:
@@ -53,7 +54,7 @@ void InteractionManager::handleMousePress(const QPointF& scenePos, Qt::MouseButt
             break;
             
         case InteractionMode::Edit:
-            handleEditModePress(scenePos);
+            handleEditModePress(scenePos, modifiers);
             break;
             
         case InteractionMode::Delete:
@@ -66,7 +67,20 @@ void InteractionManager::handleMouseMove(const QPointF& scenePos)
 {
     switch (m_currentMode) {
         case InteractionMode::Select:
-            // В режиме выбора ничего не делаем при движении мыши
+            if (m_isRubberSelecting) {
+                if (auto* customScene = dynamic_cast<CustomGraphicsScene*>(m_scene)) {
+                    customScene->setSelectionRect(QRectF(m_rubberStart, scenePos), true);
+                }
+            } else if (m_isDraggingSelection && !m_selectedObjects.isEmpty()) {
+                QPointF delta = scenePos - m_lastMousePos;
+                for (auto* o : m_selectedObjects) {
+                    if (o) o->translate(delta.x(), delta.y());
+                }
+                if (!m_selectedObjects.isEmpty()) {
+                    emit objectModified(m_selectedObjects.first());
+                }
+                m_lastMousePos = scenePos;
+            }
             break;
             
         case InteractionMode::Create:
@@ -74,7 +88,22 @@ void InteractionManager::handleMouseMove(const QPointF& scenePos)
             break;
             
         case InteractionMode::Edit:
-            handleEditModeMove(scenePos);
+            if (m_isRubberSelecting) {
+                if (auto* customScene = dynamic_cast<CustomGraphicsScene*>(m_scene)) {
+                    customScene->setSelectionRect(QRectF(m_rubberStart, scenePos), true);
+                }
+            } else if (m_isEditing) {
+                updateEditingHandle(scenePos);
+            } else if (m_isDraggingSelection && !m_selectedObjects.isEmpty()) {
+                QPointF delta = scenePos - m_lastMousePos;
+                for (auto* o : m_selectedObjects) {
+                    if (o) o->translate(delta.x(), delta.y());
+                }
+                if (!m_selectedObjects.isEmpty()) {
+                    emit objectModified(m_selectedObjects.first());
+                }
+                m_lastMousePos = scenePos;
+            }
             break;
             
         case InteractionMode::Delete:
@@ -83,13 +112,26 @@ void InteractionManager::handleMouseMove(const QPointF& scenePos)
     }
 }
 
-void InteractionManager::handleMouseRelease(const QPointF& scenePos, Qt::MouseButton button)
+void InteractionManager::handleMouseRelease(const QPointF& scenePos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
 {
     if (button != Qt::LeftButton) return;
     
     switch (m_currentMode) {
         case InteractionMode::Select:
-            // В режиме выбора ничего не делаем при отпускании мыши
+            if (m_isRubberSelecting) {
+                QRectF rect(m_rubberStart, scenePos);
+                QList<GraphicObject*> objs;
+                for (QGraphicsItem* item : m_scene->items(rect.normalized())) {
+                    if (auto* obj = dynamic_cast<GraphicObject*>(item)) {
+                        objs.append(obj);
+                    }
+                }
+                selectObjects(objs);
+                m_isRubberSelecting = false;
+                if (auto* customScene = dynamic_cast<CustomGraphicsScene*>(m_scene)) {
+                    customScene->clearSelectionRect();
+                }
+            }
             break;
             
         case InteractionMode::Create:
@@ -97,7 +139,22 @@ void InteractionManager::handleMouseRelease(const QPointF& scenePos, Qt::MouseBu
             break;
             
         case InteractionMode::Edit:
-            handleEditModeRelease(scenePos);
+            if (m_isRubberSelecting) {
+                QRectF rect(m_rubberStart, scenePos);
+                QList<GraphicObject*> objs;
+                for (QGraphicsItem* item : m_scene->items(rect.normalized())) {
+                    if (auto* obj = dynamic_cast<GraphicObject*>(item)) {
+                        objs.append(obj);
+                    }
+                }
+                selectObjects(objs);
+                m_isRubberSelecting = false;
+                if (auto* customScene = dynamic_cast<CustomGraphicsScene*>(m_scene)) {
+                    customScene->clearSelectionRect();
+                }
+            } else {
+                handleEditModeRelease(scenePos);
+            }
             break;
             
         case InteractionMode::Delete:
@@ -105,9 +162,10 @@ void InteractionManager::handleMouseRelease(const QPointF& scenePos, Qt::MouseBu
             break;
     }
     
-    // Сбрасываем состояние редактирования
+    // Сбрасываем состояние редактирования/перетаскивания
     m_isEditing = false;
     m_editingHandleIndex = -1;
+    m_isDraggingSelection = false;
 }
 
 void InteractionManager::selectObject(GraphicObject* obj)
@@ -130,8 +188,31 @@ void InteractionManager::selectObject(GraphicObject* obj)
     }
 }
 
+void InteractionManager::selectObjects(const QList<GraphicObject*>& objects)
+{
+    // Clear previous
+    for (auto* o : m_selectedObjects) {
+        if (o) o->setHighlighted(false);
+    }
+    m_selectedObjects = objects;
+
+    // Set highlighted
+    for (auto* o : m_selectedObjects) {
+        if (o) o->setHighlighted(true);
+    }
+
+    // Keep single selectedObject as first for compatibility
+    m_selectedObject = m_selectedObjects.isEmpty() ? nullptr : m_selectedObjects.first();
+    emit objectSelected(m_selectedObject);
+    updateStatusBar();
+}
+
 void InteractionManager::clearSelection()
 {
+    for (auto* o : m_selectedObjects) {
+        if (o) o->setHighlighted(false);
+    }
+    m_selectedObjects.clear();
     selectObject(nullptr);
 }
 
@@ -218,10 +299,40 @@ void InteractionManager::updateStatusBar()
 
 // Реализация обработчиков для разных режимов
 
-void InteractionManager::handleSelectModePress(const QPointF& scenePos)
+void InteractionManager::handleSelectModePress(const QPointF& scenePos, Qt::KeyboardModifiers modifiers)
 {
     GraphicObject* obj = findObjectAt(scenePos);
-    selectObject(obj);
+    if (obj) {
+        if (modifiers & Qt::ShiftModifier) {
+            // Toggle in multi-selection
+            if (m_selectedObjects.contains(obj)) {
+                m_selectedObjects.removeOne(obj);
+                obj->setHighlighted(false);
+            } else {
+                m_selectedObjects.append(obj);
+                obj->setHighlighted(true);
+            }
+            m_selectedObject = m_selectedObjects.isEmpty() ? nullptr : m_selectedObjects.first();
+            emit objectSelected(m_selectedObject);
+            updateStatusBar();
+            m_isDraggingSelection = true;
+        } else {
+            selectObject(obj);
+            m_selectedObjects = { obj };
+            m_isDraggingSelection = true;
+        }
+    } else {
+        // Start rubber-band selection only with Shift, otherwise just clear selection
+        if (modifiers & Qt::ShiftModifier) {
+            m_isRubberSelecting = true;
+            m_rubberStart = scenePos;
+            if (auto* customScene = dynamic_cast<CustomGraphicsScene*>(m_scene)) {
+                customScene->setSelectionRect(QRectF(m_rubberStart, m_rubberStart), true);
+            }
+        } else {
+            clearSelection();
+        }
+    }
 }
 
 void InteractionManager::handleCreateModePress(const QPointF& scenePos)
@@ -247,22 +358,43 @@ void InteractionManager::handleCreateModeRelease(const QPointF& scenePos)
     }
 }
 
-void InteractionManager::handleEditModePress(const QPointF& scenePos)
+void InteractionManager::handleEditModePress(const QPointF& scenePos, Qt::KeyboardModifiers modifiers)
 {
     GraphicObject* obj = findObjectAt(scenePos);
     
     if (obj && obj->canEdit()) {
+        // Alt-click: pick sub-object under a group without ungrouping
+        if (modifiers & Qt::AltModifier) {
+            QGraphicsItem* top = m_scene->itemAt(scenePos, QTransform());
+            QList<QGraphicsItem*> itemsAt = m_scene->items(scenePos);
+            for (QGraphicsItem* it : itemsAt) {
+                if (it == top) continue;
+                if (auto* sub = dynamic_cast<GraphicObject*>(it)) { obj = sub; break; }
+            }
+        }
+
         selectObject(obj);
-        
+        m_selectedObjects = { obj };
+
         // Проверяем попадание в ручки редактирования
         int handleIndex = obj->getHandleAt(scenePos);
         if (handleIndex >= 0) {
             startEditingHandle(handleIndex);
+        } else {
+            // allow body-drag in edit mode
+            m_isDraggingSelection = true;
         }
-    } else if (obj) {
-        selectObject(obj);
     } else {
-        clearSelection();
+        // Start rubber-band in edit mode only with Shift; otherwise clear selection
+        if (modifiers & Qt::ShiftModifier) {
+            m_isRubberSelecting = true;
+            m_rubberStart = scenePos;
+            if (auto* customScene = dynamic_cast<CustomGraphicsScene*>(m_scene)) {
+                customScene->setSelectionRect(QRectF(m_rubberStart, m_rubberStart), true);
+            }
+        } else {
+            clearSelection();
+        }
     }
 }
 
@@ -270,6 +402,14 @@ void InteractionManager::handleEditModeMove(const QPointF& scenePos)
 {
     if (m_isEditing) {
         updateEditingHandle(scenePos);
+    } else if (m_isDraggingSelection && !m_selectedObjects.isEmpty()) {
+        QPointF delta = scenePos - m_lastMousePos;
+        for (auto* o : m_selectedObjects) {
+            if (o) o->translate(delta.x(), delta.y());
+        }
+        if (!m_selectedObjects.isEmpty()) {
+            emit objectModified(m_selectedObjects.first());
+        }
     }
 }
 

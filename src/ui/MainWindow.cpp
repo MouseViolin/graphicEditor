@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 #include "../graphics/LineObject.h"
+#include "../graphics/GroupObject.h"
 #include <QApplication>
 #include <QMenuBar>
 #include <QToolBar>
@@ -11,12 +12,14 @@
 #include <QPainter>
 #include <QPen>
 #include <QLineEdit>
+#include <QContextMenuEvent>
 
 MainWindow::MainWindow(QWidget* parent)
     : QMainWindow(parent)
     , m_showGrid(false)
 {
     setupUI();
+    setupGroupActions();
     setupMenuBar();
     setupToolBar();
     setupStatusBar();
@@ -134,12 +137,29 @@ void MainWindow::setupMenuBar()
     QMenu* editMenu = menuBar->addMenu("Edit");
     QAction* undoAction = editMenu->addAction("Undo");
     QAction* redoAction = editMenu->addAction("Redo");
+    editMenu->addSeparator();
+    editMenu->addAction(m_groupAction);
+    editMenu->addAction(m_ungroupAction);
     
     // Меню View
     QMenu* viewMenu = menuBar->addMenu("View");
     QAction* zoomInAction = viewMenu->addAction("Zoom In");
     QAction* zoomOutAction = viewMenu->addAction("Zoom Out");
     QAction* fitToWindowAction = viewMenu->addAction("Fit to Window");
+}
+
+void MainWindow::setupGroupActions()
+{
+    m_groupAction = new QAction("Group", this);
+    m_groupAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_G));
+    connect(m_groupAction, &QAction::triggered, this, &MainWindow::onGroupSelected);
+
+    m_ungroupAction = new QAction("Ungroup", this);
+    m_ungroupAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G));
+    connect(m_ungroupAction, &QAction::triggered, this, &MainWindow::onUngroupSelected);
+
+    addAction(m_groupAction);
+    addAction(m_ungroupAction);
 }
 
 void MainWindow::setupToolBar()
@@ -178,6 +198,7 @@ void MainWindow::setupStatusBar()
     connect(m_y1Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
     connect(m_x2Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
     connect(m_y2Edit, &QLineEdit::editingFinished, this, &MainWindow::onLinePointEdited);
+    connect(m_equationEdit, &QLineEdit::editingFinished, this, &MainWindow::onEquationEdited);
 }
 
 void MainWindow::onEquationEdited()
@@ -254,15 +275,26 @@ void MainWindow::updateToolButtons()
 void MainWindow::updateObjectTree()
 {
     m_objectTree->clear();
-    
-    // Добавляем все объекты в дерево
+
+    std::function<void(GraphicObject*, QTreeWidgetItem*)> addToTree = [&](GraphicObject* obj, QTreeWidgetItem* parent){
+        if (!obj) return;
+        QTreeWidgetItem* node = new QTreeWidgetItem();
+        node->setText(0, obj->getObjectInfo());
+        node->setData(0, Qt::UserRole, QVariant::fromValue(reinterpret_cast<void*>(obj)));
+        if (parent) parent->addChild(node); else m_objectTree->addTopLevelItem(node);
+        if (auto* group = dynamic_cast<GroupObject*>(obj)) {
+            for (auto* child : group->getObjects()) {
+                addToTree(child, node);
+            }
+        }
+    };
+
+    // Добавляем только верхнеуровневые: пропускаем объекты, уже входящие в группу
     for (QGraphicsItem* item : m_graphicsScene->items()) {
-        GraphicObject* obj = dynamic_cast<GraphicObject*>(item);
-        if (obj) {
-            QTreeWidgetItem* treeItem = new QTreeWidgetItem();
-            treeItem->setText(0, obj->getObjectInfo());
-            treeItem->setData(0, Qt::UserRole, QVariant::fromValue(reinterpret_cast<void*>(obj)));
-            m_objectTree->addTopLevelItem(treeItem);
+        if (auto* obj = dynamic_cast<GraphicObject*>(item)) {
+            // Показываем только те, у кого нет родительской группы
+            if (obj->isGrouped()) continue;
+            addToTree(obj, nullptr);
         }
     }
 }
@@ -327,7 +359,7 @@ void MainWindow::mousePressEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
         QPointF scenePos = getCorrectScenePos(event, m_interactionManager->getMode());
-        m_interactionManager->handleMousePress(scenePos, event->button());
+        m_interactionManager->handleMousePress(scenePos, event->button(), event->modifiers());
     }
 }
 
@@ -341,8 +373,70 @@ void MainWindow::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
         QPointF scenePos = m_graphicsView->mapToScene(event->pos());
-        m_interactionManager->handleMouseRelease(scenePos, event->button());
+        m_interactionManager->handleMouseRelease(scenePos, event->button(), event->modifiers());
     }
+}
+
+void MainWindow::contextMenuEvent(QContextMenuEvent* event)
+{
+    QMenu menu(this);
+    menu.addAction(m_groupAction);
+    menu.addAction(m_ungroupAction);
+    menu.exec(event->globalPos());
+}
+
+void MainWindow::onGroupSelected()
+{
+    auto selected = m_interactionManager->getSelectedObjects();
+    QList<GraphicObject*> groupItems;
+    for (auto* o : selected) {
+        if (o) groupItems.append(o);
+    }
+
+    // Убираем объекты, которые уже входят в выбранные группы (чтобы не дублировать на одном уровне)
+    auto containsDeep = [&](GroupObject* g, GraphicObject* obj, auto&& containsDeepRef) -> bool {
+        if (!g || !obj) return false;
+        for (auto* child : g->getObjects()) {
+            if (child == obj) return true;
+            if (auto* sub = dynamic_cast<GroupObject*>(child)) {
+                if (containsDeepRef(sub, obj, containsDeepRef)) return true;
+            }
+        }
+        return false;
+    };
+
+    QList<GraphicObject*> filtered;
+    for (auto* o : groupItems) {
+        bool skip = false;
+        for (auto* maybeGroup : groupItems) {
+            if (maybeGroup == o) continue;
+            if (auto* g = dynamic_cast<GroupObject*>(maybeGroup)) {
+                if (containsDeep(g, o, containsDeep)) { skip = true; break; }
+            }
+        }
+        if (!skip) filtered.append(o);
+    }
+
+    groupItems = filtered;
+    if (groupItems.size() >= 1) {
+        // Create group as logical composite; children remain in scene
+        auto* group = new GroupObject(groupItems);
+        m_graphicsScene->addItem(group);
+        m_interactionManager->selectObject(group);
+        m_interactionManager->selectObjects({ group });
+        updateObjectTree();
+    }
+}
+
+void MainWindow::onUngroupSelected()
+{
+    auto* obj = m_interactionManager->getSelectedObject();
+    auto* group = dynamic_cast<GroupObject*>(obj);
+    if (!group) return;
+    QList<GraphicObject*> children = group->ungroup();
+    // Select children after ungroup
+    m_interactionManager->selectObjects(children);
+    updateObjectTree();
 }
 
 // Слоты для кнопок инструментов
