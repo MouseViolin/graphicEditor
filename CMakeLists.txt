@@ -17,22 +17,43 @@ set(SOURCES
     src/main.cpp
     src/math/TransformMatrix.cpp
     src/graphics/GraphicObject.cpp
+    src/graphics/PointObject.cpp
     src/graphics/LineObject.cpp
+    src/graphics/GroupObject.cpp
+    src/graphics/ManipulatorGizmo.cpp
     src/interaction/InteractionManager.cpp
     src/ui/CustomGraphicsView.cpp
     src/ui/CustomGraphicsScene.cpp
+    src/ui/TrimetricProjectionWindow.cpp
     src/ui/MainWindow.cpp
+    src/ui/CreatePointDialog.cpp
+    src/ui/CreateLineDialog.cpp
+    src/ui/TransformSlidersDialog.cpp
+    src/ui/RotateDialog.cpp
+    src/ui/ScaleDialog.cpp
+    src/ui/MirrorDialog.cpp
 )
 
 # Заголовочные файлы
 set(HEADERS
     src/math/TransformMatrix.h
     src/graphics/GraphicObject.h
+    src/graphics/Point3D.h
+    src/graphics/PointObject.h
     src/graphics/LineObject.h
+    src/graphics/GroupObject.h
+    src/graphics/ManipulatorGizmo.h
     src/interaction/InteractionManager.h
     src/ui/CustomGraphicsView.h
     src/ui/CustomGraphicsScene.h
+    src/ui/TrimetricProjectionWindow.h
     src/ui/MainWindow.h
+    src/ui/CreatePointDialog.h
+    src/ui/CreateLineDialog.h
+    src/ui/TransformSlidersDialog.h
+    src/ui/RotateDialog.h
+    src/ui/ScaleDialog.h
+    src/ui/MirrorDialog.h
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)

@@ -4,6 +4,7 @@
 #include "GraphicObject.h"
 #include <QPointF>
 #include <QLineF>
+#include "Point3D.h"
 
 /**
  * @brief Класс для представления прямой линии
@@ -25,13 +26,22 @@ public:
 
     // Основные методы
     void setPoints(const QPointF& startPoint, const QPointF& endPoint);
-    QPointF getStartPoint() const { return m_startPoint; }
-    QPointF getEndPoint() const { return m_endPoint; }
+    void setPoints3D(const Point3D& startPoint, const Point3D& endPoint);
+    QPointF getStartPoint() const { return getStartPointWithZ(); }
+    QPointF getEndPoint() const { return getEndPointWithZ(); }
+    
+    // 3D методы
+    Point3D getStartPoint3D() const { return m_startPoint; }
+    Point3D getEndPoint3D() const { return m_endPoint; }
     
     // Получение трансформированных координат
     QPointF getTransformedStart() const;
     QPointF getTransformedEnd() const;
     QPointF getLocalPoint(const QPointF& scenePoint) const;
+    
+    // Получение 3D координат с учетом Z-проекции
+    QPointF getStartPointWithZ() const;
+    QPointF getEndPointWithZ() const;
     // Геометрические методы
     QRectF boundingRect() const override;
     QPainterPath shape() const override;
@@ -56,20 +66,31 @@ public:
     QString equationToString() const;
     QString formatCoeff(double value, const QString& var, bool isFirst) const;
     // Геттеры
-    QPointF getStart() const { return m_startPoint; }
-    QPointF getEnd() const { return m_endPoint; }
+    QPointF getStart() const { return m_startPoint.toPointF(); }
+    QPointF getEnd() const { return m_endPoint.toPointF(); }
+    
+    // Получение центров для манипуляторов (для концов линии)
+    QPointF getStartScenePos() const;
+    QPointF getEndScenePos() const;
+    QString equationToString3D() const;
 
     // Сеттеры (при изменении линии нужно обновлять сцену и уведомлять о модификации)
-    void setStart(const QPointF& p) { m_startPoint = p; update(); emit modified(); }
-    void setEnd(const QPointF& p)   { m_endPoint = p; update(); emit modified(); }
+    void setStart(const QPointF& p) { m_startPoint = Point3D(p); update(); emit modified(); }
+    void setEnd(const QPointF& p)   { m_endPoint = Point3D(p); update(); emit modified(); }
+    void setStart3D(const Point3D& p) { m_startPoint = p; update(); emit modified(); }
+    void setEnd3D(const Point3D& p) { m_endPoint = p; update(); emit modified(); }
+
+    // Трансформации, влияющие на геометрию линии
+    void translate(double tx, double ty) override;
+    void rotate(double angleDegrees) override;
+    void scale(double sx, double sy) override;
 
 signals:
     void modified();
 
 private:
-    QPointF m_startPoint;
-    QPointF m_endPoint;
-    QPointF scenePoint;
+    Point3D m_startPoint;
+    Point3D m_endPoint;
     
     // Константы для отрисовки
     static constexpr double HANDLE_SIZE = 8.0;

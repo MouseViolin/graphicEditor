@@ -60,7 +60,6 @@ void GraphicObject::setHighlighted(bool highlighted)
 
 void GraphicObject::updateObject()
 {
-    update(); // Перерисовываем объект
-    // Уведомляем сцену об изменении через prepareGeometryChange
-    prepareGeometryChange();
+    // Просим перерисовать объект
+    update();
 }

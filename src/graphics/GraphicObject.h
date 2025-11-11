@@ -33,9 +33,9 @@ public:
     TransformMatrix getTransform() const { return m_transform; }
     
     // Применение трансформаций
-    void translate(double tx, double ty);
-    void rotate(double angleDegrees);
-    void scale(double sx, double sy);
+    virtual void translate(double tx, double ty);
+    virtual void rotate(double angleDegrees);
+    virtual void scale(double sx, double sy);
     
     // Получение трансформированных координат
     QPointF getTransformedPoint(const QPointF& localPoint) const;
