@@ -4,11 +4,12 @@
 #include <QWidget>
 #include <QDebug>
 #include <cmath>
+#include "../ui/CustomGraphicsScene.h"
 
 LineObject::LineObject(const QPointF& startPoint, const QPointF& endPoint, QGraphicsItem* parent)
     : GraphicObject(parent)
-    , m_startPoint(startPoint)
-    , m_endPoint(endPoint)
+    , m_startPoint(Point3D(startPoint))
+    , m_endPoint(Point3D(endPoint))
 {
     // Настройка стилей для линии
     setDefaultPen(QPen(Qt::black, 2, Qt::SolidLine));
@@ -18,19 +19,55 @@ LineObject::LineObject(const QPointF& startPoint, const QPointF& endPoint, QGrap
 void LineObject::setPoints(const QPointF& startPoint, const QPointF& endPoint)
 {
     prepareGeometryChange();
+    m_startPoint = Point3D(startPoint);
+    m_endPoint = Point3D(endPoint);
+    updateObject();
+}
+
+void LineObject::setPoints3D(const Point3D& startPoint, const Point3D& endPoint)
+{
+    prepareGeometryChange();
     m_startPoint = startPoint;
     m_endPoint = endPoint;
     updateObject();
 }
 
-QPointF LineObject::getTransformedStart() const { return m_startPoint; }
-QPointF LineObject::getTransformedEnd()   const { return m_endPoint; }
+QPointF LineObject::getTransformedStart() const {
+    QVector3D p3(m_startPoint.x(), m_startPoint.y(), m_startPoint.z());
+    if (auto* s = scene()) {
+        if (auto* cs = dynamic_cast<CustomGraphicsScene*>(s)) {
+            return cs->project(p3);
+        }
+    }
+    return QPointF(p3.x(), p3.y());
+}
+
+QPointF LineObject::getTransformedEnd() const {
+    QVector3D p3(m_endPoint.x(), m_endPoint.y(), m_endPoint.z());
+    if (auto* s = scene()) {
+        if (auto* cs = dynamic_cast<CustomGraphicsScene*>(s)) {
+            return cs->project(p3);
+        }
+    }
+    return QPointF(p3.x(), p3.y());
+}
+
 QPointF LineObject::getLocalPoint(const QPointF& scenePoint) const { return scenePoint; }
+
+QPointF LineObject::getStartPointWithZ() const
+{
+    return getTransformedStart();
+}
+
+QPointF LineObject::getEndPointWithZ() const
+{
+    return getTransformedEnd();
+}
 
 QRectF LineObject::boundingRect() const
 {
-    QPointF start = getTransformedStart();
-    QPointF end = getTransformedEnd();
+    QPointF start = getStartPointWithZ();
+    QPointF end = getEndPointWithZ();
     
     QRectF rect = QRectF(start, end).normalized();
     rect = rect.adjusted(-HANDLE_SIZE, -HANDLE_SIZE, HANDLE_SIZE, HANDLE_SIZE);
@@ -41,8 +78,8 @@ QRectF LineObject::boundingRect() const
 QPainterPath LineObject::shape() const
 {
     QPainterPath path;
-    QPointF start = getTransformedStart();
-    QPointF end = getTransformedEnd();
+    QPointF start = getStartPointWithZ();
+    QPointF end = getEndPointWithZ();
     
     path.moveTo(start);
     path.lineTo(end);
@@ -58,8 +95,8 @@ void LineObject::paint(QPainter* painter, const QStyleOptionGraphicsItem* option
     Q_UNUSED(option);
     Q_UNUSED(widget);
     
-    QPointF start = getTransformedStart();
-    QPointF end = getTransformedEnd();
+    QPointF start = getStartPointWithZ();
+    QPointF end = getEndPointWithZ();
     
     // Рисуем линию
     painter->setPen(getCurrentPen());
@@ -74,8 +111,8 @@ void LineObject::paint(QPainter* painter, const QStyleOptionGraphicsItem* option
 QList<QPointF> LineObject::getEditHandles() const
 {
     QList<QPointF> handles;
-    handles.append(getTransformedStart());
-    handles.append(getTransformedEnd());
+    handles.append(getStartPointWithZ());
+    handles.append(getEndPointWithZ());
     return handles;
 }
 
@@ -97,9 +134,9 @@ void LineObject::moveHandle(int handleIndex, const QPointF& scenePos)
 
     prepareGeometryChange();
     if (handleIndex == 0)
-        m_startPoint = scenePos;
+        m_startPoint = Point3D(scenePos);
     else
-        m_endPoint = scenePos;
+        m_endPoint = Point3D(scenePos);
 
     updateObject();
 }
@@ -107,47 +144,50 @@ void LineObject::moveHandle(int handleIndex, const QPointF& scenePos)
 void LineObject::translate(double tx, double ty)
 {
     prepareGeometryChange();
-    m_startPoint.rx() += tx;
-    m_endPoint.rx() += tx;
-    m_startPoint.ry() += ty;
-    m_endPoint.ry() += ty;
+    m_startPoint = Point3D(m_startPoint.x() + tx, m_startPoint.y() + ty, m_startPoint.z());
+    m_endPoint   = Point3D(m_endPoint.x()   + tx, m_endPoint.y()   + ty, m_endPoint.z());
     updateObject();
 }
 
 void LineObject::rotate(double angleDegrees)
 {
-    double rad = angleDegrees * M_PI / 180.0;
-    auto rot = [&](QPointF p){
-        double x = p.x();
-        double y = p.y();
-        return QPointF(x * cos(rad) - y * sin(rad), x * sin(rad) + y * cos(rad));
+    // Поворот вокруг оси Z относительно начала координат
+    TransformMatrix r = TransformMatrix::rotationZ(angleDegrees);
+    auto apply = [&](Point3D p){
+        QVector3D v(r.transform(QVector3D(p.x(), p.y(), p.z())));
+        return Point3D(v.x(), v.y(), v.z());
     };
     prepareGeometryChange();
-    m_startPoint = rot(m_startPoint);
-    m_endPoint = rot(m_endPoint);
+    m_startPoint = apply(m_startPoint);
+    m_endPoint   = apply(m_endPoint);
     updateObject();
 }
 
 void LineObject::scale(double sx, double sy)
 {
+    TransformMatrix s = TransformMatrix::scaling(sx, sy, 1.0);
+    auto apply = [&](Point3D p){
+        QVector3D v(s.transform(QVector3D(p.x(), p.y(), p.z())));
+        return Point3D(v.x(), v.y(), v.z());
+    };
     prepareGeometryChange();
-    m_startPoint.setX(m_startPoint.x() * sx);
-    m_startPoint.setY(m_startPoint.y() * sy);
-    m_endPoint.setX(m_endPoint.x() * sx);
-    m_endPoint.setY(m_endPoint.y() * sy);
+    m_startPoint = apply(m_startPoint);
+    m_endPoint   = apply(m_endPoint);
     updateObject();
 }
 
 QString LineObject::getObjectInfo() const
 {
-    QPointF start = getTransformedStart();
-    QPointF end = getTransformedEnd();
-    
-    return QString("Line: (%1, %2) - (%3, %4)")
+    const Point3D& start = m_startPoint;
+    const Point3D& end   = m_endPoint;
+
+    return QString("Line: (%1, %2, %3) - (%4, %5, %6)")
            .arg(start.x(), 0, 'f', 1)
            .arg(start.y(), 0, 'f', 1)
+           .arg(start.z(), 0, 'f', 1)
            .arg(end.x(), 0, 'f', 1)
-           .arg(end.y(), 0, 'f', 1);
+           .arg(end.y(), 0, 'f', 1)
+           .arg(end.z(), 0, 'f', 1);
 }
 
 LineObject::LineEquation LineObject::getEquation() const
@@ -250,8 +290,28 @@ void LineObject::drawHandles(QPainter* painter) const
 QPointF LineObject::getHandlePosition(int handleIndex) const
 {
     if (handleIndex == 0) {
-        return getTransformedStart();
+        return getStartPointWithZ();
     } else {
-        return getTransformedEnd();
+        return getEndPointWithZ();
     }
+}
+
+QPointF LineObject::getStartScenePos() const
+{
+    return getStartPointWithZ();
+}
+
+QPointF LineObject::getEndScenePos() const
+{
+    return getEndPointWithZ();
+}
+QString LineObject::equationToString3D() const {
+    Point3D s = getStartPoint3D();
+    Point3D e = getEndPoint3D();
+    double dx = e.x() - s.x();
+    double dy = e.y() - s.y();
+    double dz = e.z() - s.z();
+    return QString("(x, y, z) = (%1, %2, %3) + t*(%4, %5, %6)")
+        .arg(s.x()).arg(s.y()).arg(s.z())
+        .arg(dx).arg(dy).arg(dz);
 }

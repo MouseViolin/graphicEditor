@@ -46,6 +46,8 @@ public:
     // Методы группировки
     bool canGroup() const override { return true; }
     bool isGroup() const { return true; }
+    // Пересчитать границы после изменения дочерних объектов
+    void recalculateBounds();
     
     // Трансформации группы
     void translate(double tx, double ty) override;

@@ -198,3 +198,9 @@ QString GroupObject::getObjectInfo() const
 {
     return QString("Group with %1 objects").arg(m_objects.size());
 }
+
+void GroupObject::recalculateBounds()
+{
+    calculateBounds();
+    update();
+}

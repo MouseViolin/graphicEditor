@@ -7,6 +7,7 @@
 #include <QPointF>
 #include <QMouseEvent>
 #include "../graphics/GraphicObject.h"
+#include "../graphics/ManipulatorGizmo.h"
 
 /**
  * @brief Перечисление режимов взаимодействия
@@ -15,7 +16,19 @@ enum class InteractionMode {
     Select,     // Режим выбора объектов
     Create,     // Режим создания объектов
     Edit,       // Режим редактирования объектов
-    Delete      // Режим удаления объектов
+    Delete,     // Режим удаления объектов
+    Move,       // Режим перемещения объектов
+    Rotate,     // Режим вращения объектов
+    Scale,      // Режим масштабирования объектов
+    Mirror      // Режим зеркалирования объектов
+};
+
+/**
+ * @brief Перечисление типов создаваемых объектов
+ */
+enum class CreateObjectType {
+    Point,      // Создание точки
+    Line        // Создание линии
 };
 
 /**
@@ -40,10 +53,18 @@ public:
     void setMode(InteractionMode mode);
     InteractionMode getMode() const { return m_currentMode; }
     
+    // Управление типом создаваемого объекта
+    void setCreateObjectType(CreateObjectType type);
+    CreateObjectType getCreateObjectType() const { return m_createObjectType; }
+    
     // Обработка событий мыши
     void handleMousePress(const QPointF& scenePos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
     void handleMouseMove(const QPointF& scenePos);
     void handleMouseRelease(const QPointF& scenePos, Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier);
+    
+    // Обработка клавиатуры для ограничения движения по осям
+    void handleKeyPress(Qt::Key key);
+    void handleKeyRelease(Qt::Key key);
     
     // Управление выделением
     void selectObject(GraphicObject* obj);
@@ -53,6 +74,7 @@ public:
     void clearSelection();
     
     // Создание объектов
+    void startCreatingPoint(const QPointF& position);
     void startCreatingLine(const QPointF& startPoint);
     void updateCreatingLine(const QPointF& currentPoint);
     void finishCreatingLine(const QPointF& endPoint);
@@ -61,6 +83,15 @@ public:
     void startEditingHandle(int handleIndex);
     void updateEditingHandle(const QPointF& scenePos);
     void finishEditingHandle();
+    
+    // Работа с манипулятором
+    void updateGizmo();
+    ManipulatorGizmo* getGizmo() const { return m_gizmo; }
+    bool isDraggingAxis() const { return m_isDraggingAxis; }
+    int getActiveAxis() const { return m_activeAxis; }
+    
+    // Показать мини-манипулятор для конца линии
+    void showEndpointGizmo(bool start, bool visible);
 
 signals:
     // Сигналы для уведомления о изменениях
@@ -73,6 +104,7 @@ signals:
 private:
     QGraphicsScene* m_scene;
     InteractionMode m_currentMode;
+    CreateObjectType m_createObjectType;
     
     // Состояние выделения
     GraphicObject* m_selectedObject;
@@ -91,6 +123,28 @@ private:
     QPointF m_lastMousePos;
     Qt::KeyboardModifiers m_activeModifiers = Qt::NoModifier;
     
+    // Манипулятор (трinога)
+    ManipulatorGizmo* m_gizmo;
+    ManipulatorGizmo* m_startGizmo;  // Манипулятор для начала линии
+    ManipulatorGizmo* m_endGizmo;    // Манипулятор для конца линии
+    ManipulatorGizmo* m_activeGizmo; // Текущий активный манипулятор
+    bool m_isDraggingAxis;
+    int m_activeAxis;
+    
+    // Ограничение движения по осям через клавиши
+    int m_constraintAxis; // -1 = нет ограничения, 0=X, 1=Y, 2=Z
+    
+    // Скрыть мини-манипуляторы
+    void hideEndpointGizmos();
+    
+    // Проверка попадания в защищенную область мини-манипуляторов
+    bool isInGizmoProtectedArea(const QPointF& scenePos) const;
+    
+    // Счетчик кликов для переключения режима выделения
+    int m_clickCounter;
+    QPointF m_lastClickPos;
+    qint64 m_lastClickTime;
+    
     // Вспомогательные методы
     GraphicObject* findObjectAt(const QPointF& scenePos) const;
     GraphicObject* findObjectAtWithModifiers(const QPointF& scenePos, Qt::KeyboardModifiers modifiers) const;
@@ -106,6 +160,12 @@ private:
     void handleEditModeMove(const QPointF& scenePos);
     void handleEditModeRelease(const QPointF& scenePos);
     void handleDeleteModePress(const QPointF& scenePos);
+    
+    // Обработчики для режимов трансформации
+    void handleTransformModePress(const QPointF& scenePos, Qt::KeyboardModifiers modifiers);
+    void handleTransformModeMove(const QPointF& scenePos);
+    void handleTransformModeRelease(const QPointF& scenePos, Qt::KeyboardModifiers modifiers);
+    void applyMirrorTransform(GraphicObject* obj);
 };
 
 #endif // INTERACTIONMANAGER_H
